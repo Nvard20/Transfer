@@ -57,7 +57,7 @@
     ];
 
     // Any route A → B: price by distance (AMD) × vehicle factor.
-    // Road distance is estimated as straight line × roadFactor until a routing service is added
+    // Road distance comes from the map (OSRM); straight line × roadFactor is the fallback when it is unknown
     var routeTariff = { base: 3000, perKm: 250, min: 5000, roadFactor: 1.3 };
 
     function hotel(id, name, zoneId, address, stars, partner) {
@@ -121,9 +121,14 @@
         return tour && v ? Math.round(tour.base * v.factor / 500) * 500 : 0;
     }
 
-    // a, b = { lat, lng }. Estimated road distance in km, 1 decimal
-    function routeKm(a, b) {
-        var km = distanceKm(Number(a.lat), Number(a.lng), Number(b.lat), Number(b.lng)) * routeTariff.roadFactor;
+    // a, b = { lat, lng }; roadKm = driving distance from the map, if known.
+    // Km for the price, 1 decimal. A road value far off the straight line (e.g. edited URL) is ignored.
+    function routeKm(a, b, roadKm) {
+        var straight = distanceKm(Number(a.lat), Number(a.lng), Number(b.lat), Number(b.lng));
+        var road = Number(roadKm);
+        var km = road > 0 && road >= straight * 0.95 && road <= straight * 5 + 2
+            ? road
+            : straight * routeTariff.roadFactor;
         return Math.round(km * 10) / 10;
     }
 
@@ -154,7 +159,7 @@
         var date = p.Date || new Date(Date.now() + 86400000).toISOString().slice(0, 10);
         var time = p.Time || "12:00";
         var tour = direction === "Tour" ? (byId(tours, p.TourId) || tours[0]) : null;
-        var km = route ? routeKm(route.from, route.to) : null;
+        var km = route ? routeKm(route.from, route.to, p.DistanceKm) : null;
         var price = tour ? tourPrice(tour.id, vehicle.id)
             : route ? routePrice(km, vehicle.id)
             : getPrice(airport.id, zone.id, vehicle.id);

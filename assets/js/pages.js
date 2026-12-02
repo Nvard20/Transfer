@@ -139,6 +139,7 @@
                         form.elements[prefix + "Lng"].value = point ? point.lng.toFixed(6) : "";
                         form.elements[prefix + "Address"].value = point ? point.address : "";
                     });
+                    form.elements.DistanceKm.value = r.km || "";
                 }
             });
 

@@ -2,7 +2,8 @@
    MapPicker.attach(el, { lat, lng, onPick, onAddress })  — one pickup point.
        onPick({ lat, lng, zoneId, address }) right away, onAddress(text) when the street address arrives.
    MapPicker.attachRoute(el, { from, to, onChange })       — two points: A (from) and B (to).
-       from/to = { lat, lng, address } to restore; onChange({ from, to }) after every change.
+       from/to = { lat, lng, address } to restore; onChange({ from, to, km }) after every change.
+       km = driving distance from OSRM once it answers, null until then (or if routing fails).
    Both return { show(), showError() } plus hasPoint() / isComplete(). Call show() after the map is un-hidden. */
 (function () {
     var t = App.t;
@@ -52,6 +53,37 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) { return d && d.display_name ? d.display_name : coordsText(lat, lng); })
             .catch(function () { return coordsText(lat, lng); });
+    }
+
+    // Driving route A → B from OSRM (OpenStreetMap data).
+    // Resolves { latlngs: [[lat, lng], ...], km } or null when no route is found.
+    var OSRM = "https://router.project-osrm.org/route/v1/driving/";
+    var routeCache = {};
+
+    function roadRoute(a, b) {
+        var key = a.lng.toFixed(6) + "," + a.lat.toFixed(6) + ";" + b.lng.toFixed(6) + "," + b.lat.toFixed(6);
+        if (!routeCache[key]) {
+            routeCache[key] = fetch(OSRM + key + "?overview=full&geometries=geojson")
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    var route = d && d.code === "Ok" && d.routes && d.routes[0];
+                    if (!route || !route.geometry || !route.geometry.coordinates.length) {
+                        return null;
+                    }
+                    return {
+                        latlngs: route.geometry.coordinates.map(function (c) { return [c[1], c[0]]; }),
+                        km: Math.round(route.distance / 100) / 10
+                    };
+                })
+                .catch(function () { return null; })
+                .then(function (res) {
+                    if (!res) {
+                        delete routeCache[key];   // try again next time
+                    }
+                    return res;
+                });
+        }
+        return routeCache[key];
     }
 
     function createMap(canvas, onClick) {
@@ -190,6 +222,8 @@
         var line = null;
         var active = "from";
         var points = { from: null, to: null };   // { lat, lng, address, marker }
+        var roadKm = null;                       // km by road once OSRM answers, else null
+        var routeKey = "";                       // A/B the current line was drawn for
 
         function setActive(name) {
             active = name;
@@ -209,22 +243,55 @@
                     (p ? esc(p.address) : '<span class="muted">' + esc(t("routeNotSet")) + "</span>") + "</dd></div>";
             }).join("");
 
-            if (line) {
-                line.remove();
-                line = null;
+            var key = points.from && points.to
+                ? [points.from.lat, points.from.lng, points.to.lat, points.to.lng].join(",")
+                : "";
+            // Address-only updates keep the line that is already drawn
+            if (key !== routeKey) {
+                routeKey = key;
+                roadKm = null;
+                if (line) {
+                    line.remove();
+                    line = null;
+                }
+                if (key) {
+                    drawRoute(key);
+                } else {
+                    ui.setStatus(t(points.from ? "routeMarkTo" : "routeHint"));
+                }
             }
-            if (points.from && points.to) {
-                var a = [points.from.lat, points.from.lng];
-                var b = [points.to.lat, points.to.lng];
-                line = L.polyline([a, b], { color: "#0E46A1", weight: 3, dashArray: "6 6" }).addTo(map);
-                map.fitBounds(L.latLngBounds([a, b]), { padding: [40, 40], maxZoom: 15 });
-                ui.setStatus(t("routeDistance", Data.routeKm(points.from, points.to)));
-            } else {
-                ui.setStatus(t(points.from ? "routeMarkTo" : "routeHint"));
-            }
+            notify();
+        }
+
+        function notify() {
             if (options.onChange) {
-                options.onChange({ from: data(points.from), to: data(points.to) });
+                options.onChange({ from: data(points.from), to: data(points.to), km: roadKm });
             }
+        }
+
+        // Dashed straight line at once, then the road route when OSRM answers
+        function drawRoute(key) {
+            var a = [points.from.lat, points.from.lng];
+            var b = [points.to.lat, points.to.lng];
+            line = L.polyline([a, b], { color: "#0E46A1", weight: 3, dashArray: "6 6", opacity: 0.6 }).addTo(map);
+            map.fitBounds(L.latLngBounds([a, b]), { padding: [40, 40], maxZoom: 15 });
+            ui.setStatus(t("routeLoading"));
+
+            roadRoute(points.from, points.to).then(function (res) {
+                if (key !== routeKey) {
+                    return;   // A or B moved while we were waiting
+                }
+                if (!res) {
+                    ui.setStatus(t("routeDistance", Data.routeKm(points.from, points.to)));
+                    return;
+                }
+                line.remove();
+                line = L.polyline(res.latlngs, { color: "#0E46A1", weight: 5, opacity: 0.85 }).addTo(map);
+                map.fitBounds(line.getBounds(), { padding: [40, 40], maxZoom: 15 });
+                roadKm = res.km;
+                ui.setStatus(t("routeRoadDistance", res.km));
+                notify();
+            });
         }
 
         function place(name, lat, lng, address) {

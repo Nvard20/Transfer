@@ -44,7 +44,7 @@
             '<div class="field span-2" data-mode-only="route"><label data-i18n="route"></label>' +
             '<div class="map-picker" data-route-picker></div>' +
             '<small class="hint" data-i18n="routePriceHint"></small>' +
-            ["FromLat", "FromLng", "FromAddress", "ToLat", "ToLng", "ToAddress"].map(function (name) {
+            ["FromLat", "FromLng", "FromAddress", "ToLat", "ToLng", "ToAddress", "DistanceKm"].map(function (name) {
                 return '<input type="hidden" name="' + name + '" value="' + esc(p[name] || "") + '">';
             }).join("") + "</div>";
 
@@ -237,6 +237,7 @@
                     form.elements[prefix + "Lng"].value = point ? point.lng.toFixed(6) : "";
                     form.elements[prefix + "Address"].value = point ? point.address : "";
                 });
+                form.elements.DistanceKm.value = r.km || "";
                 refresh();
             }
         }) : null;
@@ -273,12 +274,12 @@
             return direction() === "Route";
         }
 
-        // Estimated km of the A → B route, or 0 while a point is missing
+        // Km of the A → B route (by road when known, else estimated), or 0 while a point is missing
         function routeKm() {
             if (!val("FromLat") || !val("ToLat")) {
                 return 0;
             }
-            return Data.routeKm({ lat: val("FromLat"), lng: val("FromLng") }, { lat: val("ToLat"), lng: val("ToLng") });
+            return Data.routeKm({ lat: val("FromLat"), lng: val("FromLng") }, { lat: val("ToLat"), lng: val("ToLng") }, val("DistanceKm"));
         }
 
         function priceFor(vehicleId) {
