@@ -1,0 +1,139 @@
+/* Styles added with the backend: login/logout, alerts, driver trips, pager */
+
+/* Logout is a POST form that looks like a link */
+.link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.nav-form .link-button {
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 15px;
+}
+
+.nav-form .link-button:hover {
+    color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.panel-back + .panel-back {
+    margin-top: 0;
+}
+
+.panel-logout .link-button {
+    color: #8c98b3;
+    font-size: 14px;
+}
+
+.panel-logout .link-button:hover {
+    color: var(--white);
+}
+
+.alert-info {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    border: 1px solid #c9d8f3;
+}
+
+.alert-warn {
+    background: #fff7e8;
+    color: #8a5a00;
+    border: 1px solid #f5d9a6;
+}
+
+.error-list {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+
+.step-note {
+    margin: 12px 0 0;
+    text-align: right;
+}
+
+.badge-role {
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.plain-list {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.plain-list li {
+    padding: 4px 0;
+    border-top: 1px solid var(--border);
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px 0 4px;
+}
+
+.btn.disabled {
+    opacity: .4;
+    pointer-events: none;
+}
+
+.pay-card {
+    border-color: var(--accent);
+}
+
+/* Driver: one card per trip */
+.trip-list {
+    display: grid;
+    gap: 12px;
+}
+
+.trip-card {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--white);
+}
+
+.trip-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.trip-route {
+    font-weight: 600;
+}
+
+.trip-meta {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.trip-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 860px) {
+    .nav-form {
+        width: 100%;
+    }
+
+    .nav-form .link-button {
+        width: 100%;
+        text-align: left;
+    }
+}
